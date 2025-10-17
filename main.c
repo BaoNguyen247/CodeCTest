@@ -31,55 +31,7 @@ char httpIP[PCAP_BUF_SIZE][INET_ADDRSTRLEN];
 
 void packetHandler(u_char *userData, const struct pcap_pkthdr* pkthdr, const u_char* packet);
 
-void print_packet_info(const u_char *packet, struct pcap_pkthdr packet_header);
 
-
-uint8_t *parse_qname(const uint8_t *packet, uint8_t **qname, size_t *qname_len) {
-    const uint8_t *p = packet;
-    size_t len = 0;
-
-    // Duyệt qua các nhãn cho đến khi gặp octet 0
-    while (*p != 0) {
-        if (*p > 63) { // Xử lý compression (nếu có, tham chiếu đến offset)
-            p += 2; // Bỏ qua 2 byte của pointer
-            break;
-        }
-        len += *p + 1; // Cộng độ dài nhãn + 1 byte độ dài
-        p += *p + 1;
-    }
-    len += 1; // Bao gồm octet 0 kết thúc
-
-    // Cấp phát bộ nhớ và sao chép dữ liệu
-    *qname = (uint8_t *)malloc(len);
-    if (*qname) {
-        memcpy(*qname, packet, len);
-        *qname_len = len;
-    } else {
-        *qname_len = 0;
-    }
-
-    return (uint8_t *)(p + 1); // Trả về con trỏ đến sau QNAME
-}
-/*
-TYPE            value and meaning
-
-A               1 a host address
-NS              2 an authoritative name server
-MD              3 a mail destination (Obsolete - use MX)
-MF              4 a mail forwarder (Obsolete - use MX)
-CNAME           5 the canonical name for an alias
-SOA             6 marks the start of a zone of authority
-MB              7 a mailbox domain name (EXPERIMENTAL)
-MG              8 a mail group member (EXPERIMENTAL)
-MR              9 a mail rename domain name (EXPERIMENTAL)
-NULL            10 a null RR (EXPERIMENTAL)
-WKS             11 a well known service description
-PTR             12 a domain name pointer
-HINFO           13 host information
-MINFO           14 mailbox or mail list information
-MX              15 mail exchange
-TXT             16 text strings
-*/
 struct dns_header {
     uint16_t id;
     uint16_t flags;
@@ -98,10 +50,9 @@ struct dns_header {
 };
 
 struct dns_question {
-    uint8_t *qname;
+    uint16_t *pqname;
     uint16_t qtype;
     uint16_t qclass;
-
 };
 
 void packetHandler(u_char *userData, const struct pcap_pkthdr* pkthdr, const u_char* packet)
@@ -151,29 +102,8 @@ void packetHandler(u_char *userData, const struct pcap_pkthdr* pkthdr, const u_c
             destPort = ntohs(udpHeader->dest);
             if (sourcePort == 53 || destPort == 53) {
                 dnsHeader = (struct dns_header*)(packet + sizeof(struct ether_header) + sizeof(struct ip));
-                uint8_t *pname;
-                size_t qname_len;
-                dnsQuestion = (struct dns_question*)(packet + sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct dns_header));
-                pname = parse_qname((packet + sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct dns_header)), &dnsQuestion->qname, &qname_len);
-                protocol = "DNS";
-                // printf("[DNS] ID=%u, QR=%u, Opcode=%u, AA=%u, TC=%u, RD=%u, RA=%u, Z=%u, RCODE=%u, QDCOUNT=%u, ANCOUNT=%u, NSCOUNT=%u, ARCOUNT=%u, Query=%s, Type=%u, Class=%u\n",
-                //     ntohs(dnsHeader->id),
-                //     dnsHeader->qr,
-                //     dnsHeader->opcode,
-                //     dnsHeader->aa,
-                //     dnsHeader->tc,
-                //     dnsHeader->rd,
-                //     dnsHeader->ra,
-                //     dnsHeader->z,
-                //     dnsHeader->rcode,
-                //     ntohs(dnsHeader->qdcount),
-                //     ntohs(dnsHeader->ancount),
-                //     ntohs(dnsHeader->nscount),
-                //     ntohs(dnsHeader->arcount),
-                //     dnsQuestion->qname,
-                //     ntohs(dnsQuestion->qtype),
-                //     ntohs(dnsQuestion->qclass)
-                // );
+                dnsQuestion = (struct dns_question*)(packet + sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct dns_header));                protocol = "DNS";
+
                 FILE *f = fopen("data.txt", "a"); 
                 printf("[DNS] ID=%u, QR=%u, Opcode=%u, AA=%u, TC=%u, RD=%u, RA=%u, Z=%u, RCODE=%u, QDCOUNT=%u, ANCOUNT=%u, NSCOUNT=%u, ARCOUNT=%u, Type=%u, Class=%u\n",
                     ntohs(dnsHeader->id),
@@ -208,7 +138,6 @@ void packetHandler(u_char *userData, const struct pcap_pkthdr* pkthdr, const u_c
                     ntohs(dnsHeader->arcount),
                     ntohs(dnsQuestion->qtype),
                     ntohs(dnsQuestion->qclass));
-                // for (size_t i = 0; i < qname_len; i++) printf("%02x ", dnsQuestion->qname[i]);
                 fclose(f);
                 dnsCount = dnsCount + 1;
             }
@@ -223,7 +152,6 @@ int main(int argc, char *argv[]) {
     char error_buffer[PCAP_ERRBUF_SIZE];
     pcap_t *handle;
     int timeout_limit = 10000; /* In milliseconds */
-    char errbuf[PCAP_ERRBUF_SIZE];
     char source[PCAP_BUF_SIZE];
     int i, maxCountSyn = 0, maxCountHttp = 0, maxIdxSyn = 0, maxIdxHttp = 0;
     bool loop=true;
