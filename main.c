@@ -84,8 +84,6 @@ void packetHandler(u_char *userData, const struct pcap_pkthdr* pkthdr, const u_c
             tcpHeader = (struct tcphdr*)(packet + sizeof(struct ether_header) + sizeof(struct ip));
             sourcePort = ntohs(tcpHeader->source);
             destPort = ntohs(tcpHeader->dest);
-            data = (u_char*)(packet + sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct tcphdr));
-            dataLength = pkthdr->len - (sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct tcphdr));
             FILE *f = fopen("data.txt", "a"); 
             printf("[TCP] SrcIP=%s, SrcPort=%u, DstIP=%s, DstPort=%u, Proto=%s\n", sourceIP, sourcePort, destIP, destPort, protocol);
             fprintf(f, "[TCP] SrcIP=%s, SrcPort=%u, DstIP=%s, DstPort=%u, Proto=%s\n", sourceIP, sourcePort, destIP, destPort, protocol);
@@ -102,8 +100,8 @@ void packetHandler(u_char *userData, const struct pcap_pkthdr* pkthdr, const u_c
             destPort = ntohs(udpHeader->dest);
             if (sourcePort == 53 || destPort == 53) {
                 dnsHeader = (struct dns_header*)(packet + sizeof(struct ether_header) + sizeof(struct ip));
-                dnsQuestion = (struct dns_question*)(packet + sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct dns_header));                protocol = "DNS";
-
+                dnsQuestion = (struct dns_question*)(packet + sizeof(struct ether_header) + sizeof(struct ip) + sizeof(struct dns_header));                
+                protocol = "DNS";
                 FILE *f = fopen("data.txt", "a"); 
                 printf("[DNS] ID=%u, QR=%u, Opcode=%u, AA=%u, TC=%u, RD=%u, RA=%u, Z=%u, RCODE=%u, QDCOUNT=%u, ANCOUNT=%u, NSCOUNT=%u, ARCOUNT=%u, Type=%u, Class=%u\n",
                     ntohs(dnsHeader->id),
